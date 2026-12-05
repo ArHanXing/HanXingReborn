@@ -10,7 +10,8 @@
       "techreborn.test.machine.IndustrialGrinderFluidTest",
       "techreborn.test.machine.IronFurnaceTest",
       "techreborn.test.machine.IronAlloyFurnaceTest",
-      "techreborn.test.machine.NaquadahDeresonatorFluidTest"
+      "techreborn.test.machine.NaquadahDeresonatorFluidTest",
+      "techreborn.test.machine.ChunkLoaderPruneTest"
     ]
   }
 }

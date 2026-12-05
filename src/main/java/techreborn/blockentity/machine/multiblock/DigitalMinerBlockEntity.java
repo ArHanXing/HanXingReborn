@@ -59,6 +59,7 @@ import org.jetbrains.annotations.Nullable;
 
 import reborncore.common.blockentity.MachineBaseBlockEntity;
 import reborncore.common.chunkloading.ChunkLoaderManager;
+import reborncore.common.chunkloading.ChunkLoaderOwner;
 import reborncore.common.screen.BuiltScreenHandler;
 import reborncore.common.screen.BuiltScreenHandlerProvider;
 import reborncore.common.screen.builder.BlockEntityScreenHandlerBuilder;
@@ -97,7 +98,7 @@ import techreborn.init.TRContent;
  * is why this machine reads the upgrade inventory directly instead of using the
  * generic overclocker multipliers.
  */
-public class DigitalMinerBlockEntity extends JsonMultiblockMachineBlockEntity implements BuiltScreenHandlerProvider {
+public class DigitalMinerBlockEntity extends JsonMultiblockMachineBlockEntity implements BuiltScreenHandlerProvider, ChunkLoaderOwner {
 
 	private static final String DEFAULT_FILTER = "#c:ores/*";
 

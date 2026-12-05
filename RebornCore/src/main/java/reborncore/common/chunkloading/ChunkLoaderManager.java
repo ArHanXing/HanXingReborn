@@ -45,6 +45,7 @@ import net.minecraft.world.PersistentState;
 import net.minecraft.world.World;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
+import reborncore.RebornCore;
 import reborncore.common.network.NetworkManager;
 import reborncore.common.network.clientbound.ChunkSyncPayload;
 
@@ -64,6 +65,13 @@ public class ChunkLoaderManager extends PersistentState {
 	private static final ChunkTicketType<ChunkPos> CHUNK_LOADER = ChunkTicketType.create("reborncore:chunk_loader", Comparator.comparingLong(ChunkPos::toLong));
 	private static final String KEY = "reborncore_chunk_loader";
 	private static final int RADIUS = 1;
+
+	/**
+	 * Ticks between orphan sweeps. Ten seconds: frequent enough that a stale entry
+	 * stops keeping its chunk loaded within a few seconds of the world loading,
+	 * rare enough that the sweep is invisible next to the chunk ticking itself.
+	 */
+	private static final int PRUNE_INTERVAL_TICKS = 200;
 
 	public ChunkLoaderManager() {
 	}
@@ -192,6 +200,55 @@ public class ChunkLoaderManager extends PersistentState {
 		if (!loadedChunks.isEmpty()) {
 			world.resetIdleTimeout();
 		}
+		if (loadedChunks.isEmpty() || world.getTime() % PRUNE_INTERVAL_TICKS != 0) {
+			return;
+		}
+		pruneOrphans(world);
+	}
+
+	/**
+	 * Drops entries whose owning block entity no longer exists.
+	 * <p>
+	 * Earlier versions could leave an entry behind whenever a machine was removed
+	 * without its cleanup hook running - an explosion, a {@code /setblock}, or a
+	 * crash during shutdown. Those entries survived in the save file and kept
+	 * their chunks force-loaded forever, with nothing left in the world able to
+	 * release them. New removals are handled by the block entities themselves;
+	 * this sweep only exists to clean up what older saves already contain.
+	 * <p>
+	 * Entries whose loader chunk is not loaded are skipped rather than deleted: an
+	 * unloaded chunk answers "no block entity here" for a perfectly healthy
+	 * machine, and this runs every few seconds, so the next sweep catches it.
+	 * <p>
+	 * Public so the sweep can be driven directly from a game test; the tick hook
+	 * above is its only caller in normal play.
+	 *
+	 * @param world {@link ServerWorld} the world being swept
+	 */
+	public void pruneOrphans(ServerWorld world) {
+		Identifier worldName = getWorldName(world);
+		List<LoadedChunk> orphans = new ArrayList<>();
+
+		for (LoadedChunk loadedChunk : loadedChunks) {
+			if (!loadedChunk.world().equals(worldName)) {
+				continue;
+			}
+			BlockPos loaderPos = loadedChunk.chunkLoader();
+			if (!world.getChunkManager().isChunkLoaded(loaderPos.getX() >> 4, loaderPos.getZ() >> 4)) {
+				continue;
+			}
+			if (!(world.getBlockEntity(loaderPos) instanceof ChunkLoaderOwner)) {
+				orphans.add(loadedChunk);
+			}
+		}
+
+		if (orphans.isEmpty()) {
+			return;
+		}
+		for (LoadedChunk orphan : orphans) {
+			unloadChunk(world, orphan.chunk(), orphan.chunkLoader());
+		}
+		RebornCore.LOGGER.info("Released {} orphaned force-loaded chunk(s) in {}", orphans.size(), worldName);
 	}
 
 	public static Identifier getWorldName(World world){
