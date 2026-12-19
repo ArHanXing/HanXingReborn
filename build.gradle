@@ -37,6 +37,13 @@ repositories {
         }
     }
 	mavenCentral()
+	maven {
+		name = "JitPack"
+		url = "https://jitpack.io"
+		content {
+			includeGroup "com.github.ArHanXing"
+		}
+	}
 }
 
 def ENV = System.getenv()
@@ -209,19 +216,16 @@ dependencies {
 
 	optionalDependency("io.github.ladysnake:PlayerAbilityLib:${pal_version}")
 
-    // InGame Info XML is not on Modrinth/Maven, so the jar is vendored in libs/.
-    // Deliberately not the mod* configurations: the published jar was built with a
-    // newer Loom than this project uses, and Loom 1.8 refuses to accept its
-    // metadata. We only need its API classes, so a plain classpath entry works.
-    // Runtime is optional - the tag registration is guarded by isModLoaded.
-    compileOnly files("libs/ingameinfoxml-2.9.2.101.jar")
-    // Dev-only runtime copy: the published jar is remap-annotated as intermediary
-    // and stamped with a newer Loom, so Loom 1.8 refuses it and the dev runtime
-    // could not load it anyway (dev runs on named mappings). This copy has the
-    // stamp rewritten so `runClient` can remap it back to named like any other mod.
-    modLocalRuntime files("libs/ingameinfoxml-2.9.2.101-dev.jar")
-    // InGame Info XML hard-depends on Cloth Config; without it the loader refuses
-    // to start the dev client.
+    // InGame Info XML comes from the ArHanXing fork on JitPack. The main artifact is
+    // the remapped (intermediary) jar. It must stay a plain compileOnly entry: Loom
+    // 1.8 refuses jars stamped by the newer Loom the fork builds with, and we only
+    // need the API classes here. The tag registration is guarded by isModLoaded, so
+    // IGI stays optional at runtime.
+    compileOnly "com.github.ArHanXing:InGameInfoXML-fabric:${igi_version}"
+    // Dev-only runtime copy: the loom18-compat classifier is the same jar with its
+    // Loom stamp lowered to 1.8.13 and the loader constraint relaxed to 0.19.0, so
+    // runClient can remap it to named mappings. Do not ship it to players.
+    modLocalRuntime "com.github.ArHanXing:InGameInfoXML-fabric:${igi_version}:loom18-compat"
     // InGame Info XML hard-depends on Cloth Config. It must go through Loom's
     // remapping configuration: its access widener is written in intermediary, and
     // a plain localRuntime entry would be handed to the loader unremapped, which
