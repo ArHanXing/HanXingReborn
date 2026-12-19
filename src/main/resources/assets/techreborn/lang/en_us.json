@@ -608,6 +608,8 @@
   "block.techreborn.insulated_gold_cable": "Insulated Gold Cable",
   "block.techreborn.insulated_hv_cable": "Insulated HV Cable",
   "block.techreborn.superconductor_cable": "Superconductor Cable",
+  "block.techreborn.silver_clad_copper_cable": "Silver-Clad Copper Cable",
+  "block.techreborn.vanadium_gallium_cable": "Vanadium-Gallium Superconducting Alloy Cable",
 
   "_comment5": "Fluid blocks",
   "block.techreborn.berylium": "Beryllium",

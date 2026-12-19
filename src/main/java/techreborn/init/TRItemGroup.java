@@ -565,6 +565,8 @@ public class TRItemGroup {
 			TRContent.Cables.HV,
 			TRContent.Cables.INSULATED_HV,
 			TRContent.Cables.GLASSFIBER,
+			TRContent.Cables.SILVER_CLAD_COPPER,
+			TRContent.Cables.VANADIUM_GALLIUM,
 			TRContent.Cables.SUPERCONDUCTOR,
 			TRContent.Machine.WIRE_MILL);
 	}

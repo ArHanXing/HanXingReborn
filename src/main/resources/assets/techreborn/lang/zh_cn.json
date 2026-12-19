@@ -597,6 +597,8 @@
   "block.techreborn.insulated_gold_cable": "绝缘金质导线",
   "block.techreborn.insulated_hv_cable": "绝缘高压导线",
   "block.techreborn.superconductor_cable": "超导电缆",
+  "block.techreborn.silver_clad_copper_cable": "银铜复合导线",
+  "block.techreborn.vanadium_gallium_cable": "钒镓超导合金导线",
   "_comment5": "流体方块",
   "block.techreborn.berylium": "液态铍",
   "block.techreborn.calcium": "液态钙",

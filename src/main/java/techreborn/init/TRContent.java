@@ -514,7 +514,9 @@ public class TRContent {
 		INSULATED_COPPER(128, 10.0, false, RcEnergyTier.MEDIUM),
 		INSULATED_GOLD(512, 10.0, false, RcEnergyTier.HIGH),
 		INSULATED_HV(2048, 10.0, false, RcEnergyTier.EXTREME),
-		SUPERCONDUCTOR(Integer.MAX_VALUE / 4, 10.0, false, RcEnergyTier.INFINITE);
+		SUPERCONDUCTOR(Integer.MAX_VALUE / 4, 10.0, false, RcEnergyTier.INFINITE),
+		SILVER_CLAD_COPPER(131072, 12.0, false, RcEnergyTier.INFINITE),
+		VANADIUM_GALLIUM(2097152, 12.0, false, RcEnergyTier.INFINITE);
 
 
 		public final String name;
