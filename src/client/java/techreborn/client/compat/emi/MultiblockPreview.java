@@ -76,10 +76,10 @@ final class MultiblockPreview extends ModularUIEMIWidget {
 		var positions = world.getFilledBlocks().longStream().mapToObj(BlockPos::fromLong).toList();
 		var scene = new PreviewScene(blocks, controller);
 		scene.createScene(world).setTickWorld(false).setShowHoverBlockTips(true);
+		// LDLib2 2.2.46.a: the uncached path can render the selection overlay
+		// at a different scale from the blocks, even on small structures.
+		scene.syncCompile().useCacheBuffer();
 		scene.setRenderedCore(positions);
-		if (blocks.size() > 256) {
-			scene.syncCompile().useCacheBuffer();
-		}
 
 		// Fit the bounding sphere to the renderer's 60 degree vertical field of view.
 		var center = scene.getCenter();
