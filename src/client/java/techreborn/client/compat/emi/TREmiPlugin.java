@@ -285,6 +285,9 @@ public class TREmiPlugin implements EmiPlugin {
 	 * to build the multiblock info page.
 	 */
 	private static final Map<String, TRContent.Machine> MULTIBLOCK_MACHINES = Map.ofEntries(
+		Map.entry("digital_miner", TRContent.Machine.DIGITAL_MINER),
+		Map.entry("dyson_swarm_host", TRContent.Machine.DYSON_SWARM_HOST),
+		Map.entry("dyson_swarm_receiver", TRContent.Machine.DYSON_SWARM_RECEIVER),
 		Map.entry("large_chemical_reactor", TRContent.Machine.LARGE_CHEMICAL_REACTOR),
 		Map.entry("distillation_tower", TRContent.Machine.DISTILLATION_TOWER),
 		Map.entry("large_mixer", TRContent.Machine.LARGE_MIXER),
@@ -674,13 +677,14 @@ public class TREmiPlugin implements EmiPlugin {
 		// Multiblock structure info: every JSON-defined machine lists the
 		// blocks it needs (block × count) as inputs and its controller as output.
 		registry.addCategory(MULTIBLOCK_INFO_CATEGORY);
+		registry.addRecipe(MultiblockInfoEmiRecipe.fusion());
+		registry.addRecipe(MultiblockInfoEmiRecipe.greenhouse());
 		for (Map.Entry<String, TRContent.Machine> entry : MULTIBLOCK_MACHINES.entrySet()) {
 			MultiblockDefinition definition = MultiblockDefinitionLoader.get(entry.getKey());
 			if (definition == null) {
 				continue;
 			}
-			registry.addRecipe(new MultiblockInfoEmiRecipe(entry.getKey(), definition,
-				TRIntegration.stackOf(entry.getValue())));
+			registry.addRecipe(new MultiblockInfoEmiRecipe(entry.getKey(), definition, entry.getValue().block));
 		}
 
 		// Fluid ↔ Cell container recipes

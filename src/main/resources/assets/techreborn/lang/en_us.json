@@ -1568,6 +1568,8 @@
   "emi.category.techreborn.naquadah_deresonator": "Naquadah Deresonation",
   "emi.category.techreborn.void_drill": "Void Drilling",
   "emi.category.techreborn.gas_collector": "Gas Collecting",
+  "gui.techreborn.emi.multiblock_fusion": "Size %2$s · Coils: %1$s",
+  "gui.techreborn.emi.multiblock_greenhouse": "Upgrade: %s powered lamps",
   "gui.techreborn.emi.multiblock_total": "Total structure blocks: %s",
 
   "item.techreborn.basic_ore_prospector": "Basic Ore Prospector",

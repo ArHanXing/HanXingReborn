@@ -8,18 +8,20 @@ on:
 
 jobs:
   build:
-    strategy:
-      matrix:
-        java: [ 21-jdk ]
     runs-on: ubuntu-24.04
     container:
-      image: eclipse-temurin:${{ matrix.java }}
+      # Gradle 9.8.0 runs on Java 25; the project compiles with the Java 21 toolchain.
+      image: eclipse-temurin:25-jdk-noble
       options: --user root
     steps:
       - uses: actions/checkout@v4
+      - name: Install Java 21 toolchain
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openjdk-21-jdk-headless
       - run: chmod +x ./gradlew
-      - run: ./gradlew runDatagen --stacktrace
-      - run: ./gradlew build --stacktrace -x runDatagen
+      - run: ./gradlew runDatagen --stacktrace -Porg.gradle.java.installations.paths=/usr/lib/jvm/java-21-openjdk-amd64
+      - run: ./gradlew build --stacktrace -x runDatagen -Porg.gradle.java.installations.paths=/usr/lib/jvm/java-21-openjdk-amd64
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4

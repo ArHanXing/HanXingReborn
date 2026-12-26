@@ -61,7 +61,8 @@ public class FusionControlComputerBlockEntity extends GenericMachineBlockEntity 
 
 	public int craftingTickTime = 0;
 	public int neededPower = 0;
-	public int size = 6;
+	public static final int DEFAULT_SIZE = 6;
+	public int size = DEFAULT_SIZE;
 	public int state = -1;
 	final int topStackSlot = 0;
 	final int bottomStackSlot = 1;

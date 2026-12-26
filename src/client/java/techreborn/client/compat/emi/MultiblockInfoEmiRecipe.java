@@ -29,6 +29,8 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.IntFunction;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -36,20 +38,31 @@ import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.recipe.EmiRecipeCategory;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
+import dev.emi.emi.api.stack.ListEmiIngredient;
+import dev.emi.emi.api.widget.TextWidget;
 import dev.emi.emi.api.widget.WidgetHolder;
+import dev.emi.emi.config.EmiConfig;
 
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
+import net.minecraft.state.property.Properties;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 
+import reborncore.common.util.Torus;
+import techreborn.blockentity.machine.multiblock.FusionControlComputerBlockEntity;
+import techreborn.blockentity.machine.tier1.GreenhouseControllerBlockEntity;
+import techreborn.init.TRContent;
 import techreborn.multiblock.MultiblockDefinition;
-import techreborn.multiblock.MultiblockKeyDefinition;
 
 /**
- * Shows what a JSON-defined multiblock machine is built from.
+ * Shows a multiblock structure and its required materials.
  * <p>
  * Every non-air key of the structure definition becomes a recipe input
  * (block × count, multi-choice keys like coil lists are shown as "any of"),
@@ -62,44 +75,62 @@ public class MultiblockInfoEmiRecipe implements EmiRecipe {
 	private static final int COLUMNS = 8;
 
 	private final Identifier id;
+	private final Block controller;
 	private final EmiStack machine;
 	private final List<EmiIngredient> inputs;
-	private final int totalBlocks;
-	private final int height;
+	private final Text materialsLabel;
+	private final Map<BlockPos, MultiblockPreview.Part> preview = new LinkedHashMap<>();
 
-	public MultiblockInfoEmiRecipe(String multiblockId, MultiblockDefinition definition, EmiStack machine) {
-		this.id = Identifier.of("techreborn", "multiblock_info/" + multiblockId);
-		this.machine = machine;
+	@FunctionalInterface
+	private interface BlockConsumer {
+		void add(BlockPos pos, BlockState state, List<Block> candidates);
+	}
 
-		// Count every pattern character per key, merging keys that accept the
-		// same set of blocks (e.g. two keys pointing at the same casing).
+	public MultiblockInfoEmiRecipe(String id, MultiblockDefinition definition, Block controller) {
+		this(id, controller, count -> Text.translatable("gui.techreborn.emi.multiblock_total", count), consumer ->
+			definition.forEachKey(BlockPos.ORIGIN, Direction.EAST, (pos, key) ->
+				consumer.add(pos, key.getHologramState(), key.getCandidateBlocks())));
+	}
+
+	static MultiblockInfoEmiRecipe fusion() {
+		Block coil = TRContent.Machine.FUSION_COIL.block;
+		return new MultiblockInfoEmiRecipe("fusion_control_computer", TRContent.Machine.FUSION_CONTROL_COMPUTER.block,
+			count -> Text.translatable("gui.techreborn.emi.multiblock_fusion", count, FusionControlComputerBlockEntity.DEFAULT_SIZE), consumer ->
+				Torus.generate(BlockPos.ORIGIN, FusionControlComputerBlockEntity.DEFAULT_SIZE)
+					.forEach(pos -> consumer.add(pos, coil.getDefaultState(), List.of(coil))));
+	}
+
+	static MultiblockInfoEmiRecipe greenhouse() {
+		Block bulb = TRContent.Machine.LAMP_INCANDESCENT.block;
+		var lamp = bulb.getDefaultState().with(Properties.FACING, Direction.DOWN);
+		var lamps = List.of(bulb, TRContent.Machine.LAMP_LED.block);
+		return new MultiblockInfoEmiRecipe("greenhouse_controller", TRContent.Machine.GREENHOUSE_CONTROLLER.block,
+			count -> Text.translatable("gui.techreborn.emi.multiblock_greenhouse", count), consumer ->
+				GreenhouseControllerBlockEntity.forEachLamp(pos -> consumer.add(pos, lamp, lamps)));
+	}
+
+	private MultiblockInfoEmiRecipe(String id, Block controller, IntFunction<Text> label, Consumer<BlockConsumer> structure) {
+		this.id = Identifier.of("techreborn", "multiblock_info/" + id);
+		this.controller = controller;
+		this.machine = EmiStack.of(controller);
+
 		Map<List<Block>, Integer> counts = new LinkedHashMap<>();
-		int total = 0;
-		for (List<String> rows : definition.getLayers()) {
-			for (String row : rows) {
-				for (int x = 0; x < row.length(); x++) {
-					char c = row.charAt(x);
-					if (c == ' ') {
-						continue;
-					}
-					MultiblockKeyDefinition key = definition.getKeys().get(c);
-					if (key == null) {
-						continue;
-					}
-					List<Block> candidates = key.getCandidateBlocks();
-					if (candidates.isEmpty()) {
-						// air / any / not keys are not a material requirement
-						continue;
-					}
-					List<Block> sorted = candidates.stream()
-							.sorted(Comparator.comparing(block -> Registries.BLOCK.getId(block).toString()))
-							.toList();
-					counts.merge(sorted, 1, Integer::sum);
-					total++;
-				}
+		structure.accept((pos, state, candidates) -> {
+			// Furnace Pro Max already includes the output controller in its pattern.
+			if (pos.equals(BlockPos.ORIGIN)) {
+				return;
 			}
-		}
-		this.totalBlocks = total;
+			if (!state.isAir()) {
+				preview.put(pos, new MultiblockPreview.Part(state, candidates));
+			}
+			if (!candidates.isEmpty()) {
+				List<Block> sorted = candidates.stream()
+					.sorted(Comparator.comparing(block -> Registries.BLOCK.getId(block).toString()))
+					.toList();
+				counts.merge(sorted, 1, Integer::sum);
+			}
+		});
+		this.materialsLabel = label.apply(counts.values().stream().mapToInt(Integer::intValue).sum());
 
 		List<EmiIngredient> inputs = new ArrayList<>();
 		for (Map.Entry<List<Block>, Integer> entry : counts.entrySet()) {
@@ -108,28 +139,23 @@ public class MultiblockInfoEmiRecipe implements EmiRecipe {
 			if (blocks.size() == 1) {
 				inputs.add(toEmiStack(blocks.get(0), amount));
 			} else {
-				// "Any of these blocks" ingredient
-				List<EmiIngredient> variants = blocks.stream()
-						.map(block -> toEmiStack(block, 1))
-						.map(ingredient -> (EmiIngredient) ingredient)
-						.toList();
-				inputs.add(EmiIngredient.of(variants, amount));
+				// A transfer handler can read each candidate stack directly, so keep the
+				// required amount on both the ingredient and its alternatives.
+				var variants = blocks.stream().map(block -> toEmiStack(block, amount)).toList();
+				inputs.add(new ListEmiIngredient(variants, amount));
 			}
 		}
 		this.inputs = inputs;
-
-		int rows = Math.max(1, (int) Math.ceil(inputs.size() / (double) COLUMNS));
-		this.height = Math.max(56, 10 + rows * 18 + 6);
 	}
 
 	/**
 	 * Converts a structure block to an EMI stack, showing fluid blocks (e.g.
 	 * the Industrial Grinder's water) as fluid instead of an empty item.
 	 */
-	private static EmiStack toEmiStack(Block block, int amount) {
+	static EmiStack toEmiStack(Block block, int amount) {
 		BlockState state = block.getDefaultState();
 		if (!state.getFluidState().isEmpty()) {
-			return EmiStack.of(state.getFluidState().getFluid(), amount * 1000L);
+			return EmiStack.of(state.getFluidState().getFluid(), amount * FluidConstants.BUCKET);
 		}
 		return EmiStack.of(new ItemStack(block.asItem(), amount));
 	}
@@ -156,30 +182,44 @@ public class MultiblockInfoEmiRecipe implements EmiRecipe {
 
 	@Override
 	public int getDisplayWidth() {
-		return 16 + COLUMNS * 18 + 24 + 18;
+		return 202;
 	}
 
 	@Override
 	public int getDisplayHeight() {
-		return height;
+		// EMI 1.1 RecipeScreen reserves 52 px plus the margin; RecipeTab uses 46 px for chrome.
+		int screen = MinecraftClient.getInstance().getWindow().getScaledHeight();
+		int available = Math.min(EmiConfig.maximumRecipeScreenHeight, screen - 52 - EmiConfig.verticalMargin) - 46;
+		// EMI positions the native fill button from the requested height, not the
+		// clipped widget height. Leave room for its optional 23 px bottom strip.
+		return Math.max(1, available - 23);
 	}
 
 	@Override
 	public void addWidgets(WidgetHolder widgets) {
-		widgets.addText(Text.translatable("gui.techreborn.emi.multiblock_total", totalBlocks).asOrderedText(),
-			16, 0, 0xFF3F3F3F, false);
+		int width = widgets.getWidth();
+		int rows = Math.max(1, Math.ceilDiv(inputs.size(), COLUMNS));
+		int footerHeight = Math.max(30, rows * 18 + 12);
+		int footerY = widgets.getHeight() - footerHeight;
+		int previewHeight = footerY - 16;
+		var renderer = MinecraftClient.getInstance().textRenderer;
+		String title = renderer.trimToWidth(machine.getName().getString(), width - 4);
+		widgets.addText(Text.literal(title), width / 2, 2, 0xFF304B62, false)
+			.horizontalAlign(TextWidget.Alignment.CENTER);
 
-		int startX = 16;
-		int startY = 10;
-		for (int i = 0; i < inputs.size(); i++) {
-			int col = i % COLUMNS;
-			int row = i / COLUMNS;
-			widgets.addSlot(inputs.get(i), startX + col * 18, startY + row * 18);
+		if (previewHeight > 2) {
+			widgets.addDrawable(0, 13, width, previewHeight, (context, mouseX, mouseY, delta) -> {
+				context.fill(0, 0, width, previewHeight, 0xFF526675);
+				context.fillGradient(1, 1, width - 1, previewHeight - 1, 0xFF263745, 0xFF475C68);
+			});
+			widgets.add(MultiblockPreview.create(preview, controller, width - 2, previewHeight - 2, 14));
 		}
 
-		int arrowX = startX + COLUMNS * 18 + 4;
-		widgets.addTexture(TRTextures.ARROW_RIGHT_EMPTY, arrowX, (height - 10) / 2);
-
-		widgets.addSlot(machine, arrowX + 18 + 2, (height - 26) / 2).large(true).recipeContext(this);
+		widgets.addText(materialsLabel, 0, footerY, 0xFF3F3F3F, false);
+		for (int i = 0; i < inputs.size(); i++) {
+			widgets.addSlot(inputs.get(i), i % COLUMNS * 18, footerY + 12 + i / COLUMNS * 18);
+		}
+		widgets.addTexture(TRTextures.ARROW_RIGHT_EMPTY, width - 48, footerY + (footerHeight - 10) / 2);
+		widgets.addSlot(machine, width - 26, footerY + (footerHeight - 26) / 2).large(true).recipeContext(this);
 	}
 }

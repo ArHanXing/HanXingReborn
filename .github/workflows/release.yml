@@ -14,10 +14,11 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     container:
-      image: eclipse-temurin:21-jdk
+      # Gradle 9.8.0 runs on Java 25; the project compiles with the Java 21 toolchain.
+      image: eclipse-temurin:25-jdk-noble
       options: --user root
     steps:
-      - run: apt update && apt install git -y
+      - run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git openjdk-21-jdk-headless
       - run: git config --global --add safe.directory /__w/TechReborn/TechReborn
       - uses: actions/checkout@v4
         with:
@@ -28,7 +29,7 @@ jobs:
           context: changelog
           workflow_id: release.yml
       - run: chmod +x ./gradlew
-      - run: ./gradlew build publish publishMods --stacktrace -x test
+      - run: ./gradlew build publish publishMods --stacktrace -x test -Porg.gradle.java.installations.paths=/usr/lib/jvm/java-21-openjdk-amd64
         env:
           RELEASE_CHANNEL: ${{ github.event.inputs.channel }}
           MAVEN_URL: ${{ secrets.MAVEN_URL }}

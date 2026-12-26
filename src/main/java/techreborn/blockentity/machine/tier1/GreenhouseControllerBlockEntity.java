@@ -53,6 +53,7 @@ import techreborn.init.TRContent;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class GreenhouseControllerBlockEntity extends PowerAcceptorBlockEntity
 		implements IToolDrop, InventoryProvider, BuiltScreenHandlerProvider {
@@ -254,15 +255,20 @@ public class GreenhouseControllerBlockEntity extends PowerAcceptorBlockEntity
 		BlockState lamp = TRContent.Machine.LAMP_INCANDESCENT.block.getDefaultState().with(Properties.FACING, Direction.DOWN);
 		BlockState crop = Blocks.CACTUS.getDefaultState();
 
-		for (int i = 0; i < 3; i++) {
-			for (int j = -1; j < 2; j++) {
-				writer.add(i * 3 + 2, 3, j * 3, (world, pos) -> LampBlock.isActive(world.getBlockState(pos)), lamp);
-			}
-		}
+		forEachLamp(offset -> writer.add(offset.getX(), offset.getY(), offset.getZ(),
+			(world, pos) -> LampBlock.isActive(world.getBlockState(pos)), lamp));
 
 		for (int i = 1; i <= 9; i++) {
 			for (int j = -4; j <= 4; j++) {
 				writer.add(i, 0, j, (world, pos) -> true, crop);
+			}
+		}
+	}
+
+	public static void forEachLamp(Consumer<BlockPos> consumer) {
+		for (int i = 0; i < 3; i++) {
+			for (int j = -1; j < 2; j++) {
+				consumer.accept(new BlockPos(i * 3 + 2, 3, j * 3));
 			}
 		}
 	}

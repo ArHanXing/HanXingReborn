@@ -6,7 +6,7 @@ plugins {
 	id 'eclipse'
 	id 'maven-publish'
 	id 'com.diffplug.spotless' version '6.19.0'
-	id 'fabric-loom' version '1.8-SNAPSHOT'
+	id 'fabric-loom' version '1.19.2'
     id 'me.modmuss50.mod-publish-plugin' version '0.7.4'
 }
 
@@ -34,6 +34,17 @@ repositories {
         url "https://maven.shedaniel.me"
         content {
             includeGroup "me.shedaniel.cloth"
+        }
+    }
+    maven {
+        name = "Fabric"
+        url = "https://maven.fabricmc.net/"
+    }
+    maven {
+        name = "TysonTheEmber"
+        url = "https://maven.tysontheember.dev"
+        content {
+            includeGroup "com.lowdragmc.ldlib2"
         }
     }
 	mavenCentral()
@@ -94,9 +105,10 @@ allprojects {
     }
 
     java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(21)
+        }
         withSourcesJar()
-		sourceCompatibility = JavaVersion.VERSION_21
-		targetCompatibility = JavaVersion.VERSION_21
     }
 
     publishing {
@@ -209,23 +221,19 @@ allprojects {
 // TechReborn specific dependencies
 dependencies {
     api project(path: ":RebornCore", configuration: "namedElements")
-    clientImplementation project(":RebornCore").sourceSets.client.output
+    clientImplementation rootProject.project(":RebornCore").sourceSets.client.output
 
     include project(":RebornCore")
 
 
 	optionalDependency("io.github.ladysnake:PlayerAbilityLib:${pal_version}")
 
-    // InGame Info XML comes from the ArHanXing fork on JitPack. The main artifact is
-    // the remapped (intermediary) jar. It must stay a plain compileOnly entry: Loom
-    // 1.8 refuses jars stamped by the newer Loom the fork builds with, and we only
-    // need the API classes here. The tag registration is guarded by isModLoaded, so
-    // IGI stays optional at runtime.
-    compileOnly "com.github.ArHanXing:InGameInfoXML-fabric:${igi_version}"
-    // Dev-only runtime copy: the loom18-compat classifier is the same jar with its
-    // Loom stamp lowered to 1.8.13 and the loader constraint relaxed to 0.19.0, so
-    // runClient can remap it to named mappings. Do not ship it to players.
-    modLocalRuntime "com.github.ArHanXing:InGameInfoXML-fabric:${igi_version}:loom18-compat"
+    // InGame Info XML comes from the ArHanXing fork on JitPack. Loom 1.19.2 accepts
+    // the regular artifact (built with Loom 1.17.19, loader constraint >=0.20.1), so
+    // the old loom18-compat classifier is no longer needed. The tag registration is
+    // guarded by isModLoaded, so IGI stays optional at runtime.
+    modCompileOnly "com.github.ArHanXing:InGameInfoXML-fabric:${igi_version}"
+    modLocalRuntime "com.github.ArHanXing:InGameInfoXML-fabric:${igi_version}"
     // InGame Info XML hard-depends on Cloth Config. It must go through Loom's
     // remapping configuration: its access widener is written in intermediary, and
     // a plain localRuntime entry would be handed to the loader unremapped, which
@@ -233,14 +241,27 @@ dependencies {
     // namespace (named)".
     modLocalRuntime "me.shedaniel.cloth:cloth-config-fabric:15.0.140"
 
-    modCompileOnly "dev.emi:emi-fabric:${emi_version}:api"
+    // Full artifact (not :api): the multiblock info page reads EmiConfig for its height.
+    modCompileOnly "dev.emi:emi-fabric:${emi_version}"
     modLocalRuntime "dev.emi:emi-fabric:${emi_version}"
 
     modImplementation "maven.modrinth:jade:${jade_version}"
 
+    // LDLib2 is a hard dependency of the multiblock 3D preview (EMI integration).
+    modImplementation "com.lowdragmc.ldlib2:ldlib2-fabric-1.21.1:${ldlib2_version}"
+    // LDLib2 requires Fabric Language Kotlin at runtime.
+    modImplementation "net.fabricmc:fabric-language-kotlin:${fabric_language_kotlin_version}"
+    // LDLib2's POM carries no dependency metadata and Loom strips the nested jars from
+    // the remapped mod, so its layout engines are supplied explicitly for development.
+    // Players get them from the LDLib2 jar itself; do not declare these in fabric.mod.json.
+    compileOnly "dev.vfyjxf:taffy:${taffy_version}"
+    localRuntime "dev.vfyjxf:taffy:${taffy_version}"
+    compileOnly "org.appliedenergistics.yoga:yoga:${yoga_version}"
+    localRuntime "org.appliedenergistics.yoga:yoga:${yoga_version}"
+
     // Use groovy for datagen/gametest, if you are copying this you prob dont want it.
-    gametestImplementation 'org.apache.groovy:groovy:4.0.21'
-    datagenImplementation 'org.apache.groovy:groovy:4.0.21'
+    gametestImplementation 'org.apache.groovy:groovy:4.0.33'
+    datagenImplementation 'org.apache.groovy:groovy:4.0.33'
 
     gametestImplementation ("com.google.truth:truth:1.1.3") {
         exclude module: "guava"
@@ -274,7 +295,7 @@ loom {
             server()
             name "Game Test"
             vmArg "-Dfabric-api.gametest"
-            vmArg "-Dfabric-api.gametest.report-file=${project.buildDir}/junit.xml"
+            vmArg "-Dfabric-api.gametest.report-file=${layout.buildDirectory.file("junit.xml").get().asFile}"
             runDir "build/gametest"
             source sourceSets.gametest
         }
